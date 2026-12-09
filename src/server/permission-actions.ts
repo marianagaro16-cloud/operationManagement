@@ -64,7 +64,7 @@ export async function setRolePermission(
 }
 
 function fail(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
   if (message.includes('permission_not_configurable')) {
     return { ok: false, error: 'permission_not_configurable' };
   }

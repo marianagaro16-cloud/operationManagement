@@ -21,7 +21,7 @@ import type { ActionResult } from './actions';
  */
 
 function fail(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
   if (message.includes('over_allocation')) return { ok: false, error: 'over_allocation' };
   if (message.includes('reason_required')) return { ok: false, error: 'reason_required' };
   if (message.includes('not_authorized')) return { ok: false, error: 'not_authorized' };

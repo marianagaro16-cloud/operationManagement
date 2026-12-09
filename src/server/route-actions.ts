@@ -21,7 +21,7 @@ import type { ActionResult } from './actions';
 const BUSINESS_DATE = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, { message: 'invalid_date' });
 
 function fail(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
   if (message.includes('orders_read_only')) return { ok: false, error: 'orders_read_only' };
   if (message.includes('not_authorized') || message.includes('row-level security')) {
     return { ok: false, error: 'not_authorized' };

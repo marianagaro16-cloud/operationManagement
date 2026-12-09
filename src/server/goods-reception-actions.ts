@@ -35,7 +35,7 @@ function fail(error: string): { ok: false; error: string } {
 }
 
 function mapError(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
 
   if (message.includes('discrepancy_needs_explanation')) return fail('discrepancy_needs_explanation');
   if (message.includes('goods_receptions_complete_is_complete')) return fail('completion_incomplete');

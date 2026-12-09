@@ -41,7 +41,7 @@ const planSchema = z.object({
 const MAX_ROWS = 400;
 
 function fail(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
   if (message.includes('violates row-level security')) {
     return { ok: false, error: 'not_authorized' };
   }

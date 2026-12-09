@@ -23,7 +23,7 @@ import type { InventoryItemDetail } from '@/types/inventory';
  */
 
 function fail(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
   // Stable identifiers the UI translates, rather than raw SQL text.
   const codes = [
     'not_authorized',

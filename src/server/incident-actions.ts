@@ -34,7 +34,7 @@ function fail(error: string): { ok: false; error: string } {
 }
 
 function mapError(error: unknown): { ok: false; error: string } {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : String(error);
   if (message.includes('incident_close_denied')) return fail('close_not_permitted');
   if (message.includes('incident_reopen_denied')) return fail('reopen_not_permitted');
   if (message.includes('secondary_cause_is_primary')) return fail('secondary_cause_is_primary');
