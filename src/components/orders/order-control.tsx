@@ -29,6 +29,7 @@ import { NoteBlock, NoteChip, NoteText } from '@/components/ui/note';
 import { noteToPlainLine } from '@/domain/notes';
 import { OrderStageChip } from './order-fulfilment';
 import { OrderWeight } from './order-weight';
+import { OrderMerch } from '@/components/merch/order-merch';
 import type { BulkToggle } from './preparation-view';
 import { loadOrderFormLists } from '@/server/order-actions';
 
@@ -752,6 +753,10 @@ function OrderCard({
         })}
       </ul>
       )}
+      {/* What a merch campaign puts in this box, so the book shows what each
+          customer is being sent. Read-only here: packing is ticked where the
+          order is prepared. */}
+      {expanded && <OrderMerch order={order} canPack={false} className="-mt-px" />}
     </Card>
   );
 }
