@@ -21,7 +21,7 @@ describe('which report tabs a viewer gets', () => {
 
   it('keeps the order report and preparation from the production manager', () => {
     expect(allowedReportTabs(viewer('production_manager', REPORTING, 'production')))
-      .toEqual(['tasks', 'inventory', 'incidents', 'reception']);
+      .toEqual(['tasks', 'inventory', 'incidents', 'reception', 'boxes']);
   });
 
   it('opens only incidents for someone who holds the incident log alone', () => {

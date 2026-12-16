@@ -1,6 +1,7 @@
 import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { orderProgress } from '@/domain/orders/progress';
+import { computeBoxUsage, monthWindow } from '@/domain/orders/box-usage';
 import { weekDays } from '@/domain/orders/scheduling';
 import { OVERDUE_LOOKBACK_DAYS } from '@/domain/buckets';
 import { addDays, BUSINESS_TZ, type BusinessDate } from '@/lib/datetime';
@@ -579,4 +580,23 @@ export async function getSpecificationTypes(): Promise<SpecificationType[]> {
     .order('sort_order');
   if (error) throw new Error(error.message);
   return (data ?? []) as SpecificationType[];
+}
+
+/**
+ * Informes › Cajas: boxes per type per month, for the `count` months ending
+ * with `lastMonth` (YYYY-MM). See box_usage_by_month() for the rules.
+ */
+export async function getBoxUsage(lastMonth: string, count: number, currentMonth: string) {
+  const months = monthWindow(lastMonth, count);
+  const supabase = createClient();
+  const [usage, boxTypes] = await Promise.all([
+    supabase.rpc('box_usage_by_month', { p_from: `${months[0]}-01`, p_to: `${lastMonth}-01` }),
+    getBoxTypes(true),
+  ]);
+  if (usage.error) throw new Error(usage.error.message);
+  const payload = usage.data as unknown as {
+    first_month: string | null;
+    rows: { box_type_id: string; month: string | null; boxes: number; orders: number }[];
+  };
+  return computeBoxUsage({ months, rows: payload.rows, boxTypes, currentMonth, firstMonth: payload.first_month });
 }

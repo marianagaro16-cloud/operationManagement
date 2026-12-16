@@ -12,9 +12,9 @@ import { ordersReadOnly, teamScope, type Permission, type Role, type Team } from
  * to hold the activity and inventory reports while two other reports sat
  * elsewhere under a different word.
  */
-export type ReportTab = 'orders' | 'preparation' | 'tasks' | 'inventory' | 'incidents' | 'reception';
+export type ReportTab = 'orders' | 'preparation' | 'tasks' | 'inventory' | 'incidents' | 'reception' | 'boxes';
 
-export const REPORT_TABS: ReportTab[] = ['orders', 'preparation', 'tasks', 'inventory', 'incidents', 'reception'];
+export const REPORT_TABS: ReportTab[] = ['orders', 'preparation', 'tasks', 'inventory', 'incidents', 'reception', 'boxes'];
 
 /** The capability each tab asks for. Incidents follow the incident log, not reports. */
 const TAB_PERMISSION: Record<ReportTab, Permission> = {
@@ -24,6 +24,8 @@ const TAB_PERMISSION: Record<ReportTab, Permission> = {
   inventory: 'reports.view',
   incidents: 'incidents.view_all',
   reception: 'reports.view',
+  // Everyone with Informes, the production manager included (2026-12-16).
+  boxes: 'reports.view',
 };
 
 /**

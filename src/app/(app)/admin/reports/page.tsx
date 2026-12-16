@@ -1,4 +1,5 @@
 import {
+  getBoxUsage,
   getBrands,
   getCustomers,
   getOrdersByDelivery,
@@ -41,6 +42,7 @@ import { BUSINESS_TZ } from '@/lib/datetime';
 import { LOCALE_COOKIE, resolveLocale } from '@/i18n/config';
 import type { Viewer } from '@/server/data';
 import { asOrderType } from '@/components/orders/order-types';
+import { BoxUsageView } from '@/components/reports/box-usage-view';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,7 +88,7 @@ interface ReportSearchParams {
   type?: string;
   brand?: string;
   group?: string;
-  /** Incidents tab: YYYY-MM. */
+  /** Incidents tab: YYYY-MM. Boxes tab: the last month shown. */
   month?: string;
 }
 
@@ -106,6 +108,7 @@ async function ReportTabContent({
 
   if (tab === 'incidents') return incidentsTab(searchParams.month, viewer);
   if (tab === 'reception') return receptionTab(viewer);
+  if (tab === 'boxes') return boxesTab(searchParams.month, viewer);
 
   const period: ReportPeriod = PERIODS.includes(searchParams.period as ReportPeriod)
     ? (searchParams.period as ReportPeriod)
@@ -257,6 +260,18 @@ async function receptionTab(viewer: Viewer) {
       canGenerate={viewer.can('reports.view')}
     />
   );
+}
+
+/**
+ * Boxes per type per month: the 12 months ending with `month` (default: this
+ * month, and never later).
+ */
+async function boxesTab(monthParam: string | undefined, viewer: Viewer) {
+  const current = DateTime.fromISO(businessToday(), { zone: BUSINESS_TZ }).toFormat('yyyy-MM');
+  const asked = /^\d{4}-(0[1-9]|1[0-2])$/.test(monthParam ?? '') ? (monthParam as string) : current;
+  const last = asked > current ? current : asked;
+  const report = await getBoxUsage(last, 12, current);
+  return <BoxUsageView report={report} lastMonth={last} currentMonth={current} canExport={viewer.can('reports.export')} />;
 }
 
 function isUuid(value: string | undefined): value is string {
