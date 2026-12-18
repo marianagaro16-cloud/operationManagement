@@ -380,6 +380,24 @@ describe('breakdowns', () => {
     expect(r.byDeliveryMethod.some((m) => m.key === '__none__')).toBe(true);
   });
 
+  it('adds up units per delivery method and lists them in the CSV', () => {
+    const r = computeOrderReport(
+      [
+        order({ lines: [line('p1', '0001', 'A', 3), line('p2', '0002', 'B', 4)] }),
+        order({ delivery_method_id: null, delivery_method: null, lines: [line('p1', '0001', 'A', 2)] } as never),
+      ],
+      SEP,
+    );
+    const units = Object.fromEntries(r.byDeliveryMethod.map((m) => [m.key, m.ordered]));
+    expect(Object.values(units).sort()).toEqual([2, 7]);
+    expect(units.__none__).toBe(2);
+
+    const csv = productReportToCsv(r, 'none', { none: 'Sin forma de envío', withBoxes: false });
+    expect(csv).toContain('\n\ndelivery_method;orders;ordered;weight_kg\n');
+    expect(csv).toContain('Sin forma de envío;1;2;');
+    expect(productReportToCsv(r)).not.toContain('delivery_method');
+  });
+
   it('emits every day of the range so gaps read as zero', () => {
     const week = periodRange('week', '2026-09-03');
     const r = computeOrderReport(

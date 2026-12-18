@@ -2,6 +2,7 @@ import {
   getBoxUsage,
   getBrands,
   getCustomers,
+  getDeliveryMethods,
   getOrdersByDelivery,
   getOrdersByPreparation,
   getProductCategories,
@@ -88,6 +89,8 @@ interface ReportSearchParams {
   type?: string;
   brand?: string;
   group?: string;
+  /** Orders tab: a shipping method id, or 'none'. */
+  method?: string;
   /** Incidents tab: YYYY-MM. Boxes tab: the last month shown. */
   month?: string;
 }
@@ -168,6 +171,8 @@ async function ReportTabContent({
   // A brand id, or 'none' for products nobody has classified.
   const brandId = searchParams.brand === 'none' || isUuid(searchParams.brand) ? searchParams.brand : undefined;
   const orderType = asOrderType(searchParams.type);
+  // A shipping method id, or 'none' for orders with no method recorded.
+  const deliveryMethodId = searchParams.method === 'none' || isUuid(searchParams.method) ? searchParams.method : undefined;
 
   // Reuses the existing order query — no reporting tables, no duplicated data.
   // Inactive customers, products and brands are offered too: a report looks backwards.
@@ -175,14 +180,15 @@ async function ReportTabContent({
     ? (searchParams.group as ProductGrouping)
     : 'none';
 
-  const [found, customers, products, brands, categories, subcategories] = await Promise.all([
-    getOrdersByDelivery({ from: range.start, to: range.end, customerId, orderType }),
+  const [found, customers, products, brands, categories, subcategories, deliveryMethods] = await Promise.all([
+    getOrdersByDelivery({ from: range.start, to: range.end, customerId, orderType, deliveryMethodId }),
     getCustomers(true),
     getProducts(true),
     getBrands(true),
     // Inactive too: last year's orders may name a retired category.
     getProductCategories(true),
     getProductSubcategories(true),
+    getDeliveryMethods(true),
   ]);
   const byBrand = brandId ? narrowToBrand(found, brandId) : found;
   const orders = productId ? narrowToProduct(byBrand, productId) : byBrand;
@@ -194,7 +200,8 @@ async function ReportTabContent({
       customers={customers}
       products={products}
       brands={brands}
-      filters={{ customerId, productId, brandId, orderType }}
+      deliveryMethods={deliveryMethods}
+      filters={{ customerId, productId, brandId, orderType, deliveryMethodId }}
       grouping={grouping}
       categories={categories}
       subcategories={subcategories}

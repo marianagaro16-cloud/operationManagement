@@ -521,6 +521,8 @@ export const es: Messages = {
     exportCsv: 'Exportar CSV',
     noOrders: 'No hay pedidos en este periodo',
     noOrdersBody: 'Elige otro periodo o crea un pedido.',
+    byDeliveryMethod: 'Por forma de envío',
+    noDeliveryMethod: 'Sin forma de envío',
     periodYear: 'Año',
     periodCustom: 'Rango',
     tabOrders: 'Pedidos',

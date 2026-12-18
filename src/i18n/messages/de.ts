@@ -521,6 +521,8 @@ export const de: Messages = {
     exportCsv: 'CSV exportieren',
     noOrders: 'Keine Bestellungen in diesem Zeitraum',
     noOrdersBody: 'Wählen Sie einen anderen Zeitraum oder legen Sie eine Bestellung an.',
+    byDeliveryMethod: 'Nach Versandart',
+    noDeliveryMethod: 'Ohne Versandart',
     periodYear: 'Jahr',
     periodCustom: 'Zeitraum',
     tabOrders: 'Bestellungen',

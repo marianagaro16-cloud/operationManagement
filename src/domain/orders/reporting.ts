@@ -212,10 +212,19 @@ export interface BoxTypeLine {
   boxes: number;
 }
 
-export interface CountLine {
+/** One shipping method: how many orders went that way, and how much they carried. */
+export interface DeliveryMethodLine {
+  /** The method id, or '__none__' for orders with no method recorded. */
   key: string;
+  /** Empty for orders with no method recorded. */
   label: string;
   orders: number;
+  /** Units ordered on the counted lines of those orders. */
+  ordered: number;
+  /** Boxes those orders were packed in. Meaningless when the report is narrowed to a brand or product. */
+  boxes: number;
+  /** Net kg of the units ordered; partial while products have no weight. */
+  weightKg: number;
 }
 
 export interface DayLine {
@@ -299,7 +308,8 @@ export interface OrderReport {
    */
   byBrand: BrandLine[];
   byCustomer: CustomerLine[];
-  byDeliveryMethod: CountLine[];
+  /** Most orders first. */
+  byDeliveryMethod: DeliveryMethodLine[];
   /** Empty for ranges longer than DAY_BREAKDOWN_LIMIT; use byMonth instead. */
   byDay: DayLine[];
   /** Populated only for ranges too long for a per-day list. */
@@ -358,7 +368,7 @@ export function computeOrderReport(
   const products = new Map<string, ProductLine & { customerIds: Set<string> }>();
   const brands = new Map<string, BrandLine & { productIds: Set<string> }>();
   const customers = new Map<string, CustomerLine>();
-  const methods = new Map<string, CountLine>();
+  const methods = new Map<string, DeliveryMethodLine>();
   const days = new Map<BusinessDate, DayLine>();
 
   let lines = 0;
@@ -388,6 +398,9 @@ export function computeOrderReport(
       key: methodKey,
       label: order.delivery_method?.name ?? '',
       orders: 0,
+      ordered: 0,
+      boxes: 0,
+      weightKg: 0,
     };
     method.orders++;
     methods.set(methodKey, method);
@@ -401,6 +414,7 @@ export function computeOrderReport(
 
     for (const box of order.boxes ?? []) {
       totalBoxes += box.quantity;
+      method.boxes += box.quantity;
       const line = boxTypes.get(box.box_type_id) ?? { boxTypeId: box.box_type_id, name: box.box_type?.name ?? '—', boxes: 0 };
       line.boxes += box.quantity;
       boxTypes.set(box.box_type_id, line);
@@ -428,7 +442,9 @@ export function computeOrderReport(
         if (ordered > 0) unweighed.add(line.product_id);
       } else {
         totalWeightKg += ordered * Number(kg);
+        method.weightKg += ordered * Number(kg);
       }
+      method.ordered += ordered;
       cust.ordered += ordered;
       day.ordered += ordered;
 
@@ -503,7 +519,9 @@ export function computeOrderReport(
     .map((c) => ({ ...c, ordered: round3(c.ordered) }))
     .sort((a, b) => b.ordered - a.ordered || a.name.localeCompare(b.name));
 
-  const byDeliveryMethod = [...methods.values()].sort((a, b) => b.orders - a.orders);
+  const byDeliveryMethod = [...methods.values()]
+    .map((m) => ({ ...m, ordered: round3(m.ordered), weightKg: roundKg(m.weightKg) }))
+    .sort((a, b) => b.orders - a.orders || b.ordered - a.ordered || a.label.localeCompare(b.label));
 
   // A per-day list is unreadable past a couple of months, so a long range
   // (a year, or a wide custom span) is bucketed by month instead. Exactly
@@ -710,7 +728,12 @@ export function periodLabel(range: PeriodRange, locale: string): string {
  * group's total row (code and product empty) followed by its products, so it
  * reads as the report does and still filters in Excel.
  */
-export function productReportToCsv(report: OrderReport, grouping: ProductGrouping = 'none'): string {
+export function productReportToCsv(
+  report: OrderReport,
+  grouping: ProductGrouping = 'none',
+  /** Adds the shipping-method table: `none` names orders with no method; boxes only when not narrowed. */
+  methods?: { none: string; withBoxes: boolean },
+): string {
   // Brand and classification sit next to the name because this file is
   // opened in Excel and pivoted: a column there is worth more than another
   // table on the screen.
@@ -731,5 +754,15 @@ export function productReportToCsv(report: OrderReport, grouping: ProductGroupin
         row([g.category ?? '', g.subcategory ?? '', '', '', '', g.ordered, g.prepared, g.missing, g.lines, g.customers]),
         ...g.products.map(productRow),
       ]);
-  return [header.join(';'), ...rows].join('\n');
+  const out = [header.join(';'), ...rows];
+  // The shipping methods follow the products after an empty line, as a
+  // second small table with the same numbers as the screen's.
+  if (methods && report.byDeliveryMethod.length > 0) {
+    const boxes = methods.withBoxes;
+    out.push('', row(['delivery_method', 'orders', 'ordered', ...(boxes ? ['boxes'] : []), 'weight_kg']));
+    for (const m of report.byDeliveryMethod) {
+      out.push(row([m.label || methods.none, m.orders, m.ordered, ...(boxes ? [m.boxes] : []), m.weightKg]));
+    }
+  }
+  return out.join('\n');
 }

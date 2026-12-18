@@ -26,6 +26,7 @@ import {
   productLabel,
   type Brand,
   type Customer,
+  type DeliveryMethod,
   type OrderType,
   type Product,
   type ProductCategory,
@@ -88,6 +89,7 @@ export function OrderReportView({
   customers,
   products,
   brands,
+  deliveryMethods,
   filters,
   grouping,
   categories,
@@ -98,8 +100,10 @@ export function OrderReportView({
   customers: Customer[];
   products: Product[];
   brands: Brand[];
-  /** Narrowing applied to the whole report, carried in the URL. brandId may be 'none'. */
-  filters: { customerId?: string; productId?: string; brandId?: string; orderType?: OrderType };
+  /** Inactive ones too: a report looks backwards. */
+  deliveryMethods: DeliveryMethod[];
+  /** Narrowing applied to the whole report, carried in the URL. brandId and deliveryMethodId may be 'none'. */
+  filters: { customerId?: string; productId?: string; brandId?: string; orderType?: OrderType; deliveryMethodId?: string };
   /** How the product table is grouped, carried in the URL so it survives period changes. */
   grouping: ProductGrouping;
   /** To name categories in the viewer's language, which can change after the server render. */
@@ -120,9 +124,10 @@ export function OrderReportView({
     product: filters.productId,
     brand: filters.brandId,
     type: filters.orderType,
+    method: filters.deliveryMethodId,
     group: grouping === 'none' ? undefined : grouping,
   };
-  const setFilter = (key: 'customer' | 'product' | 'type', value: string | null) =>
+  const setFilter = (key: 'customer' | 'product' | 'type' | 'method', value: string | null) =>
     router.push(reportHref('orders', range, anchor, undefined, { ...urlFilters, [key]: value ?? undefined }));
 
   // The product picker offers only the chosen brand's products.
@@ -169,9 +174,13 @@ export function OrderReportView({
     return `${g.category} · ${g.subcategory ?? t('master.noSubcategory')}`;
   }
 
+  // Boxes belong to a whole order, so they cannot be split by brand or product.
+  const narrowedToLines = Boolean(filters.brandId || filters.productId);
+
   function downloadCsv() {
     // Built in the browser from data already on the page — no round trip.
-    const blob = new Blob([productReportToCsv(report, grouping)], { type: 'text/csv;charset=utf-8' });
+    const csv = productReportToCsv(report, grouping, { none: t('report.noDeliveryMethod'), withBoxes: !narrowedToLines });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -224,7 +233,7 @@ export function OrderReportView({
     >
       {/* Outside the empty state, so a filter that matches nothing can still
           be seen and cleared. Clearing a field means "all". */}
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
         <Combobox
           items={customers}
           value={filters.customerId ?? null}
@@ -270,6 +279,17 @@ export function OrderReportView({
           {ORDER_TYPES.map((type) => (
             <option key={type} value={type}>{t(ORDER_TYPE_LABEL[type])}</option>
           ))}
+        </Select>
+        <Select
+          value={filters.deliveryMethodId ?? ''}
+          onChange={(e) => setFilter('method', e.target.value || null)}
+          aria-label={t('orders.deliveryMethod')}
+        >
+          <option value="">{t('orders.allMethods')}</option>
+          {deliveryMethods.map((m) => (
+            <option key={m.id} value={m.id}>{m.name}</option>
+          ))}
+          <option value="none">{t('report.noDeliveryMethod')}</option>
         </Select>
       </div>
 
@@ -328,6 +348,51 @@ export function OrderReportView({
                 </Badge>
               )}
             </div>
+          )}
+
+          {/* Shipping methods. Each name narrows the whole report to it. */}
+          {report.byDeliveryMethod.length > 0 && (
+            <section>
+              <h2 className="mb-2 text-[13px] font-semibold">{t('report.byDeliveryMethod')}</h2>
+              <Card className="overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[420px] text-[13px]">
+                    <thead>
+                      <tr className="border-b border-border text-[11.5px] uppercase text-subtle">
+                        <th className="px-3 py-2 text-left font-medium">{t('orders.deliveryMethod')}</th>
+                        <th className="px-2 py-2 text-right font-medium">{t('report.orders')}</th>
+                        <th className="px-2 py-2 text-right font-medium">{t('report.unitsOrdered')}</th>
+                        {!narrowedToLines && (
+                          <th className="px-2 py-2 text-right font-medium">{t('report.boxes')}</th>
+                        )}
+                        <th className="px-3 py-2 text-right font-medium">{t('report.totalWeight')}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {report.byDeliveryMethod.map((m) => (
+                        <tr key={m.key}>
+                          <td className="max-w-[260px] truncate px-3 py-2">
+                            <Link
+                              href={reportHref('orders', range, anchor, undefined, {
+                                ...urlFilters,
+                                method: m.key === '__none__' ? 'none' : m.key,
+                              })}
+                              className="transition-colors hover:text-accent hover:underline"
+                            >
+                              {m.label || <span className="italic text-subtle">{t('report.noDeliveryMethod')}</span>}
+                            </Link>
+                          </td>
+                          <td className="px-2 py-2 text-right tabular">{m.orders}</td>
+                          <td className="px-2 py-2 text-right tabular font-medium">{m.ordered}</td>
+                          {!narrowedToLines && <td className="px-2 py-2 text-right tabular">{m.boxes}</td>}
+                          <td className="px-3 py-2 text-right tabular text-muted">{formatKg(m.weightKg)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </section>
           )}
 
           {/* Products — the main table */}
@@ -579,22 +644,6 @@ export function OrderReportView({
                   {report.byBoxType.map((b) => (
                     <span key={b.boxTypeId} className="text-muted">
                       {b.name}: <span className="font-medium tabular text-fg">{b.boxes}</span>
-                    </span>
-                  ))}
-                </CardBody>
-              </Card>
-            </section>
-          )}
-
-          {report.byDeliveryMethod.length > 0 && (
-            <section>
-              <h2 className="mb-2 text-[13px] font-semibold">{t('orders.deliveryMethod')}</h2>
-              <Card>
-                <CardBody className="flex flex-wrap gap-x-4 gap-y-1 pt-3.5 text-[13px]">
-                  {report.byDeliveryMethod.map((m) => (
-                    <span key={m.key} className="text-muted">
-                      {m.label || t('common.none')}:{' '}
-                      <span className="font-medium tabular text-fg">{m.orders}</span>
                     </span>
                   ))}
                 </CardBody>

@@ -524,6 +524,8 @@ export const en = {
     exportCsv: 'Export CSV',
     noOrders: 'No orders in this period',
     noOrdersBody: 'Choose another period or create an order.',
+    byDeliveryMethod: 'By shipping method',
+    noDeliveryMethod: 'No shipping method',
     periodYear: 'Year',
     periodCustom: 'Custom range',
     tabOrders: 'Orders',

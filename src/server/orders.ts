@@ -120,7 +120,9 @@ export async function getOrdersByDelivery(filters: DeliveryFilters): Promise<Ord
   if (filters.ids) q = q.in('id', filters.ids);
   if (filters.customerId) q = q.eq('customer_id', filters.customerId);
   if (filters.orderType) q = q.eq('order_type', filters.orderType);
-  if (filters.deliveryMethodId) q = q.eq('delivery_method_id', filters.deliveryMethodId);
+  // 'none': orders with no shipping method recorded.
+  if (filters.deliveryMethodId === 'none') q = q.is('delivery_method_id', null);
+  else if (filters.deliveryMethodId) q = q.eq('delivery_method_id', filters.deliveryMethodId);
   // Ready and Shipped are milestones on a confirmed order, not status values
   // (see migration 20261001090000), so they filter on their own columns.
   if (filters.status === 'ready') q = q.eq('status', 'confirmed').not('ready_at', 'is', null).is('shipped_at', null);
