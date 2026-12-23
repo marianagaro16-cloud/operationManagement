@@ -102,7 +102,7 @@ function MerchLine({ line, canPack, canEditQuantity }: { line: OrderMerchLine; c
     <li className="px-3.5 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <div className="min-w-0 flex-1">
-          <p className={cn('truncate text-[13px] font-medium', line.packing === 'not_sent' && 'text-muted line-through')}>
+          <p className={cn('break-words text-[13px] font-medium', line.packing === 'not_sent' && 'text-muted line-through')}>
             {line.campaign?.item?.name ?? '—'}
             {!canEditQuantity && <span className="ml-1.5 tabular text-muted">×{line.quantity}</span>}
           </p>
