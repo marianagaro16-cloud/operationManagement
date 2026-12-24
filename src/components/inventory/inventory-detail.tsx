@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, MessageSquare, RotateCcw, Search, Users } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, CheckCircle2, Lock, LockOpen, MessageSquare, RotateCcw, Search, Users } from 'lucide-react';
 import { useI18n } from '@/i18n';
 import { filterByQuery } from '@/lib/search';
 import { cn, displayName } from '@/lib/utils';
@@ -12,13 +12,14 @@ import { Badge, Card, Checkbox, EmptyState, ErrorState, Input, ReadOnlyNotice, S
 import { PageHeader } from '@/components/shell/app-shell';
 import { minutesUntilDeadline } from '@/domain/inventory/calc';
 import { formatCalendarWeek } from '@/domain/inventory/schedule';
-import { completeInventory, reopenInventory, requestInventoryRecount, setInventoryAssignees } from '@/server/inventory-actions';
+import { completeInventory, openInventoryLate, reopenInventory, requestInventoryRecount, setInventoryAssignees } from '@/server/inventory-actions';
 import { QuickReminderButton } from '@/components/reminders/reminder-actions';
 import { DigitalPendingBadge, StatusBadge, useInventoryError } from './inventory-bits';
 import { CommentDialog, ItemCard } from './item-card';
 import { itemNameSearchText, localizedName } from '@/lib/localized-content';
 import type { InventoryDetail, InventoryItemDetail, InventoryLocation, InventoryStatus } from '@/types/inventory';
 import type { Profile } from '@/types/database';
+import type { LateAccess } from '@/server/inventory';
 import { shelfLifeThreshold, shortShelfLife } from '@/domain/inventory/shelf-life';
 import { NoteText } from '@/components/ui/note';
 
@@ -35,12 +36,15 @@ export function InventoryDetailView({
   locations,
   users,
   canManage,
+  lateAccess,
   reminderViewerId,
 }: {
   detail: InventoryDetail;
   locations: InventoryLocation[];
   users: Profile[];
   canManage: boolean;
+  /** Null when the viewer cannot open a late inventory, or it is not late. */
+  lateAccess: LateAccess | null;
   /** Null when the viewer cannot use reminders; the button then renders nothing. */
   reminderViewerId: string | null;
 }) {
@@ -214,6 +218,14 @@ export function InventoryDetailView({
           )}
         </div>
       </Card>
+
+      {lateAccess && (
+        <LateAccessCard
+          access={lateAccess}
+          pending={pending}
+          onOpen={() => run(() => openInventoryLate(detail.id))}
+        />
+      )}
 
       {/* --------------------------- lock notice --------------------------- */}
       {recountCount > 0 && !canRequestRecount && (canEdit || recountIds.size > 0) && (
@@ -418,6 +430,51 @@ function RecountNotice({ count, lockedOtherwise }: { count: number; lockedOtherw
         {t(lockedOtherwise ? 'inventory.recountBody' : 'inventory.recountBodyOpen')}
       </p>
     </div>
+  );
+}
+
+/**
+ * Past 18:00 and not completed, for whoever may give temporary access: who it
+ * is open for now, and one tap to open it for everyone assigned.
+ */
+function LateAccessCard({
+  access,
+  pending,
+  onOpen,
+}: {
+  access: LateAccess;
+  pending: boolean;
+  onOpen: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
+      <div className="min-w-0 text-[12.5px]">
+        <p className="font-medium">{t('inventory.lateTitle')}</p>
+        {access.open.length === 0 ? (
+          <p className="mt-0.5 text-muted">{t('inventory.lateBody')}</p>
+        ) : (
+          access.open.map((o) => (
+            <p key={o.name} className="mt-0.5 text-muted">
+              {t('inventory.lateOpenFor', {
+                name: o.name,
+                time: new Date(o.ends_at).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  timeZone: 'Europe/Zurich',
+                }),
+              })}
+            </p>
+          ))
+        )}
+      </div>
+      {access.canOpen && (
+        <Button size="sm" variant="primary" onClick={onOpen} loading={pending}>
+          <LockOpen className="h-3.5 w-3.5" aria-hidden />
+          {t('inventory.lateOpen')}
+        </Button>
+      )}
+    </Card>
   );
 }
 

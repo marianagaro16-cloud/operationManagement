@@ -1,7 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { businessToday } from '@/lib/datetime';
 import { getUsers, getViewer } from '@/server/data';
-import { getInventoryDetail, getInventoryLocations } from '@/server/inventory';
+import { getInventoryDetail, getInventoryLocations, getLateAccess } from '@/server/inventory';
 import { InventoryDetailView } from '@/components/inventory/inventory-detail';
 import { canUseReminders } from '@/lib/authz';
 
@@ -29,7 +29,10 @@ export default async function InventoryDetailPage({ params }: { params: { id: st
 
   // The assign dialog is the only consumer, so anyone who cannot manage
   // instances never pays for the query.
-  const users = canManage ? await getUsers() : [];
+  const [users, lateAccess] = await Promise.all([
+    canManage ? getUsers() : [],
+    viewer?.can('inventory.grant_temporary_edit') ? getLateAccess(detail) : null,
+  ]);
 
   return (
     <InventoryDetailView
@@ -37,6 +40,7 @@ export default async function InventoryDetailPage({ params }: { params: { id: st
       locations={locations}
       users={users}
       canManage={canManage}
+      lateAccess={lateAccess}
       reminderViewerId={viewer && canUseReminders(viewer) ? viewer.profile.id : null}
     />
   );

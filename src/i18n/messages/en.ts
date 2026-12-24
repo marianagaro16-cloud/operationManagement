@@ -1467,6 +1467,11 @@ export const en = {
     deadlineAt: 'You can edit until 18:00 today',
     deadlineMinutes: '{minutes} minutes left to edit',
     grantActive: 'You have temporary edit permission until {time}',
+    lateTitle: 'The editing window closed at 18:00',
+    lateBody: 'Opening it lets the people assigned edit until the end of today, and they get a notice.',
+    lateOpenFor: 'Open for {name} until {time}',
+    lateOpen: 'Open again',
+    errNobodyAssigned: 'Nobody is assigned to this inventory. Assign someone first.',
 
     // ---- admin reconciliation ----
     setDigital: 'Enter Inventory Digital',

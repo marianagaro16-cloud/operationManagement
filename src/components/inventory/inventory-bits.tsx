@@ -108,6 +108,8 @@ export function useInventoryError() {
         return t('inventory.errNothingCounted');
       case 'items_not_done':
         return t('inventory.errItemsNotDone');
+      case 'nobody_assigned':
+        return t('inventory.errNobodyAssigned');
       case 'location_required':
       case 'location_not_found':
         return t('inventory.errLocationRequired');

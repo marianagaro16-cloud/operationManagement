@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { inventoryScheduleSchema, INVENTORY_FREQUENCIES, INVENTORY_KINDS } from '@/domain/inventory/types';
 import { planTemplateRefresh } from '@/domain/inventory/refresh';
-import { sendToUser } from './push';
+import { sendToUser, sendToUsers } from './push';
 import type { ActionResult } from './actions';
 import { notifyPhysicalCountDone, notifyShortShelfLife, shareShortShelfLife } from './inventory-notify';
 import { getInventoryItemDetail } from './inventory';
@@ -45,6 +45,7 @@ function fail(error: unknown): { ok: false; error: string } {
     'template_has_no_brand',
     'nothing_counted',
     'items_not_done',
+    'nobody_assigned',
   ];
   for (const code of codes) if (message.includes(code)) return { ok: false, error: code };
   // Constraint names are not messages a warehouse operator can act on.
@@ -549,6 +550,36 @@ export async function grantInventoryEdit(
 
   revalidatePath('/admin/inventory/permissions');
   revalidateInventory(parsed.data.instance_id ?? undefined);
+  return { ok: true, data: undefined };
+}
+
+/**
+ * "Abrir de nuevo": past 18:00, everyone assigned (and whoever covers them
+ * today) may count on until the end of the day. The database decides who and
+ * until when, and answers with the people it opened it for.
+ */
+export async function openInventoryLate(instanceId: string): Promise<ActionResult> {
+  const supabase = createClient();
+  const { data, error } = await supabase.rpc('inventory_open_late', { p_instance_id: instanceId });
+  if (error) return fail(error);
+
+  const userIds = (data ?? []) as string[];
+  if (userIds.length > 0) {
+    const { data: instance } = await supabase
+      .from('inventory_instances')
+      .select('name_snapshot')
+      .eq('id', instanceId)
+      .maybeSingle();
+    await sendToUsers(userIds, {
+      title: instance?.name_snapshot ?? 'Inventario',
+      body: 'Inventario abierto de nuevo — puedes editarlo hasta el final del día',
+      tag: `inventory-${instanceId}`,
+      url: `/inventory/${instanceId}`,
+    }).catch(() => 0);
+  }
+
+  revalidatePath('/admin/inventory/permissions');
+  revalidateInventory(instanceId);
   return { ok: true, data: undefined };
 }
 

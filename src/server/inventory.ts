@@ -2,6 +2,7 @@ import 'server-only';
 import { createClient } from '@/lib/supabase/server';
 import { isPastEditDeadline } from '@/domain/inventory/calc';
 import { addDays, businessToday, type BusinessDate } from '@/lib/datetime';
+import { displayName } from '@/lib/utils';
 import { getViewer } from './data';
 import { bucketByDay, OVERDUE_LOOKBACK_DAYS } from '@/domain/buckets';
 import type {
@@ -537,6 +538,51 @@ export async function getEditGrants(): Promise<
 
   if (error) throw new Error(error.message);
   return (data ?? []) as unknown as Awaited<ReturnType<typeof getEditGrants>>;
+}
+
+export interface LateAccess {
+  /** People who may edit right now through a temporary permission. */
+  open: { name: string; ends_at: string }[];
+  /** Somebody assigned is still locked out, so the button has work to do. */
+  canOpen: boolean;
+}
+
+/**
+ * Who a late inventory is open for, for whoever may open it again. Null while
+ * there is nothing to open: before its 18:00, or once completed.
+ */
+export async function getLateAccess(
+  detail: Pick<InventoryDetail, 'id' | 'inventory_date' | 'completed_at' | 'assignees'>,
+): Promise<LateAccess | null> {
+  if (detail.completed_at || !isPastEditDeadline(detail.inventory_date)) return null;
+
+  const now = new Date().toISOString();
+  const { data, error } = await createClient()
+    .from('inventory_edit_grants')
+    .select('user_id, ends_at, user:profiles!inventory_edit_grants_user_id_fkey ( name, email )')
+    .or(`scope.eq.all,instance_id.eq.${detail.id}`)
+    .is('revoked_at', null)
+    .lte('starts_at', now)
+    .gte('ends_at', now);
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []) as unknown as {
+    user_id: string;
+    ends_at: string;
+    user: { name: string | null; email: string } | null;
+  }[];
+  // One line per person: the permission that lasts longest.
+  const byUser = new Map<string, { name: string; ends_at: string }>();
+  for (const r of rows) {
+    const known = byUser.get(r.user_id);
+    if (!known || new Date(known.ends_at) < new Date(r.ends_at)) {
+      byUser.set(r.user_id, { name: r.user ? displayName(r.user) : '—', ends_at: r.ends_at });
+    }
+  }
+  return {
+    open: [...byUser.values()],
+    canOpen: detail.assignees.length === 0 || detail.assignees.some((a) => !byUser.has(a.id)),
+  };
 }
 
 /* ------------------------------ reporting ------------------------------ */

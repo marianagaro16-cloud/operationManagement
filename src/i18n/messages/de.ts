@@ -1440,6 +1440,11 @@ export const de: Messages = {
     deadlineAt: 'Bearbeitung heute bis 18:00 Uhr möglich',
     deadlineMinutes: 'Noch {minutes} Minuten zum Bearbeiten',
     grantActive: 'Du hast temporäre Bearbeitungsrechte bis {time}',
+    lateTitle: 'Das Bearbeitungsfenster endete um 18:00 Uhr',
+    lateBody: 'Beim Öffnen können die zugewiesenen Personen bis Ende des heutigen Tages bearbeiten und erhalten eine Mitteilung.',
+    lateOpenFor: 'Offen für {name} bis {time}',
+    lateOpen: 'Erneut öffnen',
+    errNobodyAssigned: 'Dieser Inventur ist niemand zugewiesen. Weise zuerst jemanden zu.',
 
     setDigital: 'Inventory Digital erfassen',
     clearDigital: 'Zurück auf ausstehend',

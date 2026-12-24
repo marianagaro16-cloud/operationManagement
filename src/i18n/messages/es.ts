@@ -1440,6 +1440,11 @@ export const es: Messages = {
     deadlineAt: 'Puedes editar hasta las 18:00 de hoy',
     deadlineMinutes: 'Quedan {minutes} minutos para editar',
     grantActive: 'Tienes permiso temporal de edición hasta las {time}',
+    lateTitle: 'El plazo cerró a las 18:00',
+    lateBody: 'Al abrirlo, las personas asignadas pueden editarlo hasta el final de hoy y reciben un aviso.',
+    lateOpenFor: 'Abierto para {name} hasta las {time}',
+    lateOpen: 'Abrir de nuevo',
+    errNobodyAssigned: 'Este inventario no tiene a nadie asignado. Asigna primero a alguien.',
 
     setDigital: 'Introducir Inventario Digital',
     clearDigital: 'Volver a pendiente',
